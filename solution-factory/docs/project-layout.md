@@ -13,6 +13,7 @@ Everything Solution Factory knows about a project is stored as plain files in
   docs/                requirements.md, architecture.md
   context/capsules/    short topic summaries, generated
   ideas/               IDEA-001/ ...       idea.md and (once planned) plan.md
+  roadmaps/            ROADMAP-001/ ...    roadmap.md and roadmap.json
   epics/
     epic-01/
       epic-01.json     epic definition and run state
@@ -91,6 +92,21 @@ Each idea is a folder `ideas/IDEA-NNN/` with an `idea.md` and, once planned, a
 `plan.md` holding its technical approach. An idea's state is one of
 `raw`, `triaged`, `planning`, `planned`, `promoted`, `discarded`. A promoted
 idea has become an epic; from then on the epic is the source of truth.
+
+## Roadmaps
+
+Each roadmap is a folder `roadmaps/ROADMAP-NNN/`:
+
+- `roadmap.json` — the objective, milestones (each listing ideas or epics),
+  parked items and your confirmations. Written only by the script.
+- `roadmap.md` — a generated progress block between two marker comments, plus
+  your notes: where the product stands, open questions and decisions. Edit
+  anything outside the markers.
+
+Progress is not stored: it is worked out from `idea.md` and `sequence.json`.
+The block in `roadmap.md` is refreshed when an epic finishes, so `/roadmap` is
+the live view. An idea split into several epics lists them all in `epic_num`;
+for ideas promoted before that, list the extra epics in the milestone.
 
 ## Epic run state
 

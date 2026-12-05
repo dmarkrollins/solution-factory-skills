@@ -71,6 +71,7 @@ _script_names = [
     "idea_store",
     "idea_plan_check",
     "read_idea_plan",
+    "roadmap_store",
 ]
 for _name in _script_names:
     try:
@@ -2960,3 +2961,300 @@ class TestScheduleStories:
         empty = tmp_path / "empty"
         empty.mkdir()
         assert "error" in _modules["schedule_stories"].schedule("epic-01", root=str(empty))
+
+
+# ---------------------------------------------------------------------------
+# roadmap_store
+# ---------------------------------------------------------------------------
+
+
+def _rm_epic(proj, num, statuses, epic_status="pending"):
+    """Put an epic with the given story statuses into sequence.json."""
+    eid = f"epic-{num:02d}"
+    path = proj / ".solution-factory" / "sequence.json"
+    data = json.loads(path.read_text()) if path.exists() else {"epics": []}
+    data["epics"] = [e for e in data["epics"] if e["id"] != eid]
+    data["epics"].append({
+        "id": eid, "status": epic_status, "dependencies": [],
+        "stories": [{"id": f"{num:02d}.{i:03d}", "status": s, "dependencies": []}
+                    for i, s in enumerate(statuses, 1)],
+    })
+    path.write_text(json.dumps(data))
+    return eid
+
+
+def _rm_idea(proj, title="An idea", state="raw", epics=None):
+    store = _modules["idea_store"]
+    iid = store.add(title, root=str(proj))["id"]
+    if epics:
+        store.set_state(iid, "planned", root=str(proj))
+        store.promote(iid, epics, root=str(proj))
+    elif state != "raw":
+        store.set_state(iid, state, root=str(proj))
+    return iid
+
+
+def _rm_spec(*item_lists, parked=None):
+    return {
+        "title": "Reach the objective",
+        "objective": {"text": "First paying users", "success_test": "One payment"},
+        "milestones": [
+            {"title": f"Step {n}", "goal": f"Goal {n}", "items": items}
+            for n, items in enumerate(item_lists, 1)
+        ],
+        "parked": parked or [],
+    }
+
+
+def _rm_new(proj, *item_lists, **kw):
+    result = _modules["roadmap_store"].new(_rm_spec(*item_lists, **kw), root=str(proj))
+    assert result.get("success"), result
+    return result["id"]
+
+
+def _rm_json(proj, rid="ROADMAP-001"):
+    return json.loads((proj / ".solution-factory" / "roadmaps" / rid / "roadmap.json").read_text())
+
+
+def _rm_md(proj, rid="ROADMAP-001"):
+    return proj / ".solution-factory" / "roadmaps" / rid / "roadmap.md"
+
+
+def _rm_view(proj, rid="ROADMAP-001"):
+    return _modules["roadmap_store"].status(root=str(proj), roadmap_id=rid)["roadmaps"][0]
+
+
+class TestIdeaPromoteMultiEpic:
+    def test_split_idea_records_every_epic(self, proj):
+        iid = _rm_idea(proj, epics=[64, 65, 64])
+        fm = _modules["idea_store"].show(iid, root=str(proj))["frontmatter"]
+        assert fm["epic_num"] == "epic-64, epic-65"
+
+
+class TestRoadmapStore:
+    def test_ids_and_files(self, proj):
+        iid = _rm_idea(proj)
+        assert _rm_new(proj, [iid]) == "ROADMAP-001"
+        assert _rm_new(proj, [iid]) == "ROADMAP-002"
+        data = _rm_json(proj)
+        assert data["state"] == "active"
+        assert data["milestones"][0]["id"] == "M1"
+        text = _rm_md(proj).read_text()
+        assert "## Progress" in text and "## Decisions" in text and iid in text
+
+    def test_ids_are_normalised(self, proj):
+        _rm_idea(proj)
+        _rm_epic(proj, 5, ["backlog"])
+        _rm_new(proj, ["idea-1", "epic-5"])
+        assert _rm_json(proj)["milestones"][0]["items"] == ["IDEA-001", "epic-05"]
+
+    @pytest.mark.parametrize("items,message", [
+        ([["IDEA-009"]], "does not exist"),
+        ([["epic-99"]], "does not exist"),
+        ([["banana"]], "not an idea or epic ID"),
+        ([["IDEA-001"], ["IDEA-001"]], "appears in both"),
+    ])
+    def test_validation_writes_nothing(self, proj, items, message):
+        _rm_idea(proj)
+        result = _modules["roadmap_store"].new(_rm_spec(*items), root=str(proj))
+        assert message in result["error"]
+        assert not (proj / ".solution-factory" / "roadmaps").exists()
+
+    def test_parked_and_listed_conflict(self, proj):
+        iid = _rm_idea(proj)
+        spec = _rm_spec([iid], parked=[{"item": iid, "reason": "later"}])
+        assert "both parked" in _modules["roadmap_store"].new(spec, root=str(proj))["error"]
+
+    def test_markers_rejected_in_text(self, proj):
+        spec = _rm_spec([])
+        spec["title"] = "x <!-- roadmap:generated:end -->"
+        assert "markers" in _modules["roadmap_store"].new(spec, root=str(proj))["error"]
+
+    def test_needs_scaffold(self, tmp_path):
+        result = _modules["roadmap_store"].new(_rm_spec([]), root=str(tmp_path))
+        assert "scaffolded" in result["error"]
+
+    def test_spec_cannot_set_confirmed(self, proj):
+        spec = _rm_spec([])
+        spec["objective"]["confirmed"] = "2020-01-01"
+        spec["milestones"][0]["confirmed"] = "2020-01-01"
+        _modules["roadmap_store"].new(spec, root=str(proj))
+        data = _rm_json(proj)
+        assert data["objective"]["confirmed"] is None
+        assert data["milestones"][0]["confirmed"] is None
+
+    @pytest.mark.parametrize("change,kept", [
+        ("none", True), ("remove_item", True), ("goal", False), ("add_item", False),
+    ])
+    def test_confirmation_on_save(self, proj, change, kept):
+        rs = _modules["roadmap_store"]
+        a, b, c = _rm_idea(proj), _rm_idea(proj), _rm_idea(proj)
+        _rm_new(proj, [a, b])
+        rs.confirm("ROADMAP-001", "M1", root=str(proj))
+        spec = _rm_spec([a, b])
+        spec["milestones"][0]["id"] = "M1"
+        if change == "remove_item":
+            spec["milestones"][0]["items"] = [a]
+        elif change == "goal":
+            spec["milestones"][0]["goal"] = "Different"
+        elif change == "add_item":
+            spec["milestones"][0]["items"] = [a, b, c]
+        assert rs.save("ROADMAP-001", spec, root=str(proj))["success"]
+        assert bool(_rm_json(proj)["milestones"][0]["confirmed"]) is kept
+
+    def test_removed_milestone_id_is_not_reused(self, proj):
+        rs = _modules["roadmap_store"]
+        _rm_new(proj, [], [])
+        spec = _rm_spec([], [])
+        spec["milestones"][0]["id"] = "M1"
+        rs.save("ROADMAP-001", spec, root=str(proj))
+        assert [m["id"] for m in _rm_json(proj)["milestones"]] == ["M1", "M3"]
+
+    @pytest.mark.parametrize("statuses,epic_status,state", [
+        (["done", "done"], "pending", "done"),
+        (["done", "deferred"], "completed", "done"),
+        (["deferred"], "completed", "deferred"),
+        (["done", "backlog"], "completed", "in_progress"),
+        (["active", "backlog"], "pending", "active"),
+        (["backlog"], "pending", "not_started"),
+        ([], "pending", "empty"),
+    ])
+    def test_epic_state_comes_from_stories(self, proj, statuses, epic_status, state):
+        eid = _rm_epic(proj, 1, statuses, epic_status)
+        _rm_new(proj, [eid])
+        assert _rm_view(proj)["milestones"][0]["items"][0]["state"] == state
+
+    def test_split_idea_needs_every_epic(self, proj):
+        _rm_epic(proj, 1, ["done"])
+        _rm_epic(proj, 2, ["done", "backlog"])
+        iid = _rm_idea(proj, epics=[1, 2])
+        _rm_new(proj, [iid])
+        view = _rm_view(proj)
+        assert not view["milestones"][0]["work_done"]
+        assert view["next"]["command"] == "/solution epic epic-02"
+        _rm_epic(proj, 2, ["done", "done"])
+        assert _rm_view(proj)["milestones"][0]["status"] == "awaiting confirmation"
+
+    @pytest.mark.parametrize("state,command", [
+        ("raw", "/ideas plan IDEA-001"),
+        ("triaged", "/ideas plan IDEA-001"),
+        ("planning", "/ideas plan IDEA-001"),
+        ("planned", '/create-stories --from-idea="IDEA-001"'),
+        ("discarded", "/roadmap revise"),
+    ])
+    def test_next_step_for_ideas(self, proj, state, command):
+        _rm_new(proj, [_rm_idea(proj, state=state)])
+        assert _rm_view(proj)["next"]["command"] == command
+
+    def test_next_step_prefers_active_story(self, proj):
+        iid = _rm_idea(proj)
+        eid = _rm_epic(proj, 1, ["active"])
+        _rm_new(proj, [iid, eid])
+        assert _rm_view(proj)["next"]["command"] == "/solution resume"
+
+    def test_next_step_through_confirmation_to_close(self, proj):
+        rs = _modules["roadmap_store"]
+        _rm_new(proj, [_rm_epic(proj, 1, ["done"])])
+        view = _rm_view(proj)
+        assert view["next"]["command"] == "/roadmap"
+        assert [p["target"] for p in view["pending_confirmations"]] == ["M1"]
+        rs.confirm("ROADMAP-001", "m1", root=str(proj))
+        assert [p["target"] for p in _rm_view(proj)["pending_confirmations"]] == ["objective"]
+        rs.confirm("ROADMAP-001", "objective", root=str(proj))
+        assert _rm_view(proj)["next"]["command"] == "/roadmap close ROADMAP-001"
+
+    def test_empty_and_missing_are_never_ready(self, proj):
+        eid = _rm_epic(proj, 1, ["done"])
+        _rm_new(proj, [], [eid])
+        (proj / ".solution-factory" / "sequence.json").write_text('{"epics": []}')
+        view = _rm_view(proj)
+        assert [m["status"] for m in view["milestones"]] == ["needs revision"] * 2
+        assert view["pending_confirmations"] == []
+        assert view["next"]["command"] == "/roadmap revise"
+
+    def test_reopened_work_is_shown(self, proj):
+        _rm_new(proj, [_rm_epic(proj, 1, ["done"])])
+        _modules["roadmap_store"].confirm("ROADMAP-001", "M1", root=str(proj))
+        _rm_epic(proj, 1, ["done", "backlog"])
+        assert _rm_view(proj)["milestones"][0]["status"] == "reopened"
+
+    def test_unlisted_and_parked(self, proj):
+        _rm_epic(proj, 1, ["done"])
+        _rm_epic(proj, 2, ["backlog"])
+        _rm_epic(proj, 3, ["backlog"])
+        listed = _rm_idea(proj, "listed", epics=[1])
+        parked = _rm_idea(proj, "parked")
+        loose = _rm_idea(proj, "loose")
+        _rm_idea(proj, "gone", state="discarded")
+        running = _rm_idea(proj, "running", epics=[3])
+        _rm_new(proj, [listed], parked=[{"item": parked, "reason": "later"}])
+        unlisted = _rm_view(proj)["unlisted"]
+        assert [i["ref"] for i in unlisted["ideas"]] == [loose, running]
+        assert [e["ref"] for e in unlisted["epics"]] == ["epic-02"]
+
+    def test_status_for_epic(self, proj):
+        rs = _modules["roadmap_store"]
+        _rm_epic(proj, 1, ["done"])
+        _rm_epic(proj, 2, ["backlog"])
+        _rm_new(proj, [_rm_idea(proj, epics=[1])], [])
+        result = rs.status(root=str(proj), epic="epic-1")
+        assert result["epic_finished"] is True
+        assert [m["milestone"] for m in result["moved"]] == ["M1"]
+        assert "Next:" in result["text"]
+        assert rs.status(root=str(proj), epic="epic-02")["text"] == ""
+
+    def test_status_without_roadmaps_is_silent_and_writes_nothing(self, tmp_path):
+        result = _modules["roadmap_store"].status(root=str(tmp_path), summary=True)
+        assert result["text"] == "" and result["roadmaps"] == []
+        assert list(tmp_path.iterdir()) == []
+
+    def test_status_writes_nothing(self, proj):
+        _rm_new(proj, [_rm_epic(proj, 1, ["done"])])
+        before = {p: p.read_bytes() for p in proj.rglob("*") if p.is_file()}
+        for kwargs in ({}, {"summary": True}, {"epic": "epic-01"}):
+            _modules["roadmap_store"].status(root=str(proj), **kwargs)
+        assert {p: p.read_bytes() for p in proj.rglob("*") if p.is_file()} == before
+
+    def test_refresh_only_when_finished_and_keeps_prose(self, proj):
+        rs = _modules["roadmap_store"]
+        _rm_epic(proj, 1, ["backlog"])
+        _rm_new(proj, ["epic-01"])
+        md = _rm_md(proj)
+        md.write_bytes(md.read_bytes() + b"My note\r\nwith CRLF\r\n")
+        tail = md.read_bytes().split(rs.END_MARK.encode())[1]
+        original = md.read_bytes()
+        _rm_epic(proj, 1, ["done", "backlog"])
+        assert rs.refresh("epic-01", root=str(proj))["refreshed"] == []
+        assert md.read_bytes() == original
+        _rm_epic(proj, 1, ["done"])
+        assert rs.refresh("epic-01", root=str(proj))["refreshed"] == ["ROADMAP-001"]
+        assert md.read_bytes().split(rs.END_MARK.encode())[1] == tail
+        assert "awaiting confirmation" in md.read_text()
+        assert rs.refresh("epic-01", root=str(proj))["refreshed"] == []
+
+    def test_refresh_without_roadmaps_is_a_no_op(self, tmp_path):
+        result = _modules["roadmap_store"].refresh("epic-01", root=str(tmp_path))
+        assert result == {"success": True, "refreshed": []}
+        assert list(tmp_path.iterdir()) == []
+
+    def test_broken_markers_and_json_only_warn(self, proj, capsys):
+        rs = _modules["roadmap_store"]
+        _rm_epic(proj, 1, ["done"])
+        _rm_new(proj, ["epic-01"])
+        _rm_new(proj, ["epic-01"])
+        _rm_md(proj).write_text("no markers here\n")
+        (proj / ".solution-factory" / "roadmaps" / "ROADMAP-002" / "roadmap.json").write_text("{")
+        assert rs.main(["refresh", "--epic", "epic-01", "--root", str(proj)]) == 0
+        warning = json.loads(capsys.readouterr().out)["warning"]
+        assert "markers" in warning and "ROADMAP-002" in warning
+        assert _rm_md(proj).read_text() == "no markers here\n"
+        assert [r["id"] for r in rs.status(root=str(proj))["roadmaps"]] == ["ROADMAP-001"]
+
+    def test_close(self, proj):
+        rs = _modules["roadmap_store"]
+        _rm_new(proj, [])
+        assert rs.close("ROADMAP-001", "abandoned", root=str(proj))["success"]
+        assert rs.status(root=str(proj), summary=True)["text"] == ""
+        assert "Closed: ROADMAP-001" in rs.status(root=str(proj))["text"]
+        assert "closed" in rs.confirm("ROADMAP-001", "M1", root=str(proj))["error"]
+        assert "abandoned" in _rm_md(proj).read_text()

@@ -1,12 +1,13 @@
 # Agents
 
-Solution Factory ships ten specialist agents. The commands call them for you —
+Solution Factory ships eleven specialist agents. The commands call them for you —
 you never need to invoke one directly, though you can.
 
 ## Who does what
 
 | Agent | Role | Called by | Can edit code |
 |---|---|---|---|
+| `product-strategist` | Studies the project and drafts milestones, gaps, cuts and a competing route for one objective | `/roadmap new`, `/roadmap revise` | No |
 | `technical-architect` | Assesses feasibility of one idea against existing decisions and constraints, trims scope, drafts the technical approach | `/ideas plan` | No |
 | `backend-developer` | Implements APIs, services, models, workers, jobs | `/solution` (implementation) | Yes |
 | `frontend-developer` | Implements components, pages, styles, hooks | `/solution` (implementation) | Yes |
@@ -54,7 +55,7 @@ the findings.
 
 ## Models
 
-Agents run on Sonnet by default. Read-only codebase scanning uses Haiku to
+Agents run on Sonnet by default; `product-strategist` runs on Opus. Read-only codebase scanning uses Haiku to
 save tokens. Bookkeeping — status, sequencing, validation, moving story
 folders — is done by scripts and costs no tokens at all.
 

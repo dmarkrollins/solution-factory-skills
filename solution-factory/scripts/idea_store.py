@@ -207,7 +207,10 @@ def promote(idea_id, epic_num, root="."):
             )
         }
 
-    epic_id = f"epic-{int(epic_num):02d}"
+    # A split idea spans several epics; record them all, comma separated.
+    nums = epic_num if isinstance(epic_num, (list, tuple)) else [epic_num]
+    epics = list(dict.fromkeys(f"epic-{int(n):02d}" for n in nums))
+    epic_id = ", ".join(epics)
     fm["state"] = "promoted"
     fm["epic_num"] = epic_id
     fm["updated"] = datetime.utcnow().isoformat() + "Z"
@@ -226,7 +229,9 @@ if __name__ == "__main__":
     parser.add_argument("--body", default="", help="Idea body text (for add)")
     parser.add_argument("--state", help="New state (for list filter or set-state)")
     parser.add_argument("--reason", help="Discard reason (for discard)")
-    parser.add_argument("--epic-num", type=int, help="Epic number (for promote)")
+    parser.add_argument(
+        "--epic-num", type=int, nargs="+", help="Epic number(s) (for promote)"
+    )
     parser.add_argument("--root", default=".", help="Project root")
 
     args = parser.parse_args()

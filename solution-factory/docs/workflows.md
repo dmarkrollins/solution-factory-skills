@@ -10,6 +10,7 @@ order and why that path fits.
 | Start a new project from nothing | `/ideate` → `/create-stories` → `/solution` |
 | Add structure to an existing codebase | `/bootstrap` → `/create-stories` → `/solution` |
 | Build one feature in a project already set up | `/create-stories` → `/solution` |
+| Turn many ideas into a route toward an objective | `/roadmap new` → follow its next step |
 | Park an idea without losing focus | `/ideas add` → later `/ideas triage` → `/ideas plan` → `/create-stories --from-idea` |
 | Clear a backlog of ready stories hands-off | `/solution epic <id>` or `/solution epic all` |
 | Stay closely involved in each change | `/solution` (interactive) |
@@ -54,6 +55,19 @@ do not deserve a design session.
    properly sized stories, skipping the interview.
 
 An idea moves through: `raw → triaged → planning → planned → promoted`.
+
+## Planning toward an objective
+
+Use this when you have more ideas and loose thoughts than you can order in
+your head.
+
+1. `/roadmap new` — answer questions about the objective and how you will know
+   it is met. Point it at notes or old roadmaps. It studies the project,
+   drafts milestones and argues with you about them.
+2. Work the next step it names (`/ideas plan`, `/create-stories`,
+   `/solution epic`). Progress shows up as epics finish.
+3. When a milestone's work is done, confirm whether its goal is actually met.
+4. `/roadmap revise` when reality changes; `/roadmap close` when you are done.
 
 ## Interactive or autonomous?
 

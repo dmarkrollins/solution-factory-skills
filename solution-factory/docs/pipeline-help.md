@@ -2,11 +2,14 @@
 
   /ideate or /bootstrap  →  /create-stories  →  /solution
                  /ideas  →  /create-stories --from-idea  ↗
+      /roadmap orders ideas into milestones toward an objective
 
   /ideate          Greenfield: Q&A-driven brainstorming to design a project from scratch
   /bootstrap       Brownfield: scans an existing codebase and infers all context
   /ideas           Lightweight backlog: capture → triage → plan a single idea, then
                    hand it to /create-stories --from-idea when ready to build
+  /roadmap         Orders ideas into outcome milestones for one objective and
+                   tracks progress from your ideas and epics
   /create-stories  Breaks an epic into complexity-scored, dependency-tracked stories
   /solution        Implements stories with planning gates, tests, reviews, and merges
 
@@ -19,6 +22,8 @@
   ideas/        Backlog ideas (IDEA-NNN) from /ideas — raw/triaged/planning/
                 planned/promoted/discarded, each with idea.md and (once
                 planned) a plan.md
+  roadmaps/     ROADMAP-NNN folders from /roadmap, each with roadmap.md and
+                roadmap.json (milestones and confirmations)
   epics/        Epic and story JSON files, plans, and completion artifacts
   tests/        Demo scripts generated per story (when generate_demo_scripts=true)
   config.json   Project-level configuration (see KEY CONFIG VALUES below)

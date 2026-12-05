@@ -167,6 +167,12 @@ Epics: [total_epics]
 [If active story:] Currently working on: [story_id] in [epic_id]
 ```
 
+Then show roadmap progress. Print the result's `text` above the epic breakdown;
+if it is empty (no roadmaps) or the command errors, say nothing about roadmaps:
+```bash
+cd $(git rev-parse --show-toplevel) && python3 ~/.claude/skills/solution-factory/scripts/roadmap_store.py status --summary --root . || true
+```
+
 ---
 
 # Command: next
@@ -738,6 +744,13 @@ Tell user: **"Run `/solution complete [ID]` when ready."**
    `sequence.json` status (plus `completed` timestamp) in the same operation —
    no separate status-update step, so folder location and status can't drift.
 
+7. **Refresh roadmap progress** (writes only when this story finished an epic
+   that an active roadmap covers; a no-op otherwise):
+   ```bash
+   cd $(git rev-parse --show-toplevel) && python3 ~/.claude/skills/solution-factory/scripts/roadmap_store.py refresh --epic [EPIC_ID] --root . || true
+   ```
+   A warning or error here never blocks the story — mention it and carry on.
+
 8. **Commit .solution-factory/ artifacts:**
    ```bash
    git add .solution-factory/
@@ -780,6 +793,25 @@ Tell user: **"Run `/solution complete [ID]` when ready."**
     All [N] stories implemented and merged.
 
     Next: Run /create-stories to define the next epic, or /solution next to continue.
+    ```
+
+    **Roadmap check** — also run this when no `backlog` or `active` stories
+    remain but some were `deferred`:
+    ```bash
+    cd $(git rev-parse --show-toplevel) && python3 ~/.claude/skills/solution-factory/scripts/roadmap_store.py status --epic [EPIC_ID] --root . || true
+    ```
+    If `epic_finished` is true and `text` is non-empty, print `text` (which
+    milestone moved and the recommended next step) in place of the generic
+    "Next:" line. Never start that next step yourself. If the command errors,
+    ignore it.
+
+    **Only when a human invoked `/solution complete`** (never inside an epic
+    run): for each entry in `pending_confirmations`, ask one question — "Is this
+    goal met: [goal]?" Finished stories don't prove it. Only on an explicit yes:
+    ```bash
+    cd $(git rev-parse --show-toplevel) && python3 ~/.claude/skills/solution-factory/scripts/roadmap_store.py confirm [roadmap] [target] --root .
+    git add .solution-factory/roadmaps
+    git commit -m "Confirm [roadmap] [target]"
     ```
 
 ---
@@ -1515,7 +1547,9 @@ command** logic from the main thread (the worker did NOT do this):
   cd $(git rev-parse --show-toplevel) && python3 ~/.claude/skills/solution-factory/scripts/discovery_promoter.py auto --discoveries '[...]'
   ```
 - Steps 5–8, 11–12: regenerate capsules if needed, flip story status to `done`,
-  commit `.solution-factory/` artifacts, run the epic-complete check.
+  refresh roadmap progress, commit `.solution-factory/` artifacts, run the
+  epic-complete check. **Never ask about a roadmap goal and never run
+  `roadmap_store.py confirm` here** — pending confirmations are listed at EPIC-5.
 - **Step 9 (merge) — honor `REVIEW_MERGES`:**
   - `false` → merge automatically (the `complete` step 9 commands).
   - `true` → STOP before merge and present the preview at **EPIC-3a**; merge only
@@ -1610,6 +1644,14 @@ Then regenerate capsules if any were promoted:
 ```bash
 cd $(git rev-parse --show-toplevel) && python3 ~/.claude/skills/solution-factory/scripts/capsule_generator.py
 ```
+
+**Roadmaps:** for each epic this run worked on, run:
+```bash
+cd $(git rev-parse --show-toplevel) && python3 ~/.claude/skills/solution-factory/scripts/roadmap_store.py status --epic [EPIC_ID] --root . || true
+```
+If `text` is non-empty, include it in the summary (milestones moved and the next
+step) and list any `pending_confirmations` as "waiting for you: run `/roadmap`".
+Read only: do not ask or confirm anything. Skip silently on error.
 
 **If a story blocked:** show its `BLOCKER` text and offer 2–3 options (e.g. answer
 the open question and re-run `/solution epic [EPIC_ID]`; split the story via

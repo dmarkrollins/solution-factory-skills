@@ -213,8 +213,9 @@ Skip Step 3's interview — the idea's `plan.md` already defines the problem, sc
 4. Continue at **Step 4a** (Draft Stories with Plan Agent) — do **not** skip it. Run it and every step after it (4a.5, 4a.6, 4b, 4c, 4d, 4e, 4f, 5a–5f) exactly as written for an interactively-drafted epic; the idea's technical approach is additional grounding for the Plan agent, not a substitute for its own vertical-slicing and complexity-scoring pass.
 5. After Step 5f validation passes, promote the idea as the sole terminal step:
    ```bash
-   python3 ~/.claude/skills/solution-factory/scripts/idea_store.py promote <IDEA-NNN> --epic-num <N> --root .
+   python3 ~/.claude/skills/solution-factory/scripts/idea_store.py promote <IDEA-NNN> --epic-num <N> [<N2> ...] --root .
    ```
+   If step 4a.5 split this idea across several epics, pass **every** one of their numbers — roadmaps read this list to tell whether the idea is finished.
    This is the only place anything calls `promote` — `/ideas` never marks its own ideas promoted.
 
 ---

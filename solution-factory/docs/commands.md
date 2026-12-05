@@ -1,11 +1,12 @@
 # Command reference
 
-Five commands make up the pipeline. Add `help` to any of them for the full
+Six commands make up the pipeline. Add `help` to any of them for the full
 built-in reference.
 
 ```
 /ideate or /bootstrap  →  /create-stories  →  /solution
                 /ideas  →  /create-stories --from-idea
+/roadmap orders ideas into milestones toward an objective
 ```
 
 ## /ideate — design a new project
@@ -50,6 +51,25 @@ merge rather than overwrite.
 
 `add` works in any project, even before `.solution-factory/` exists. `plan`
 needs the full scaffold from `/ideate` or `/bootstrap`.
+
+## /roadmap — order ideas toward an objective
+
+| Command | What it does |
+|---|---|
+| `/roadmap` | Progress on active roadmaps and the next step. Asks you to confirm any milestone goal whose work is all done |
+| `/roadmap new` | Interview, study the project, draft milestones, challenge them, save |
+| `/roadmap revise [id]` | Fold in new input, re-challenge, and sort out changed or unlisted ideas and epics |
+| `/roadmap close [id]` | Retire a roadmap |
+| `/roadmap help` | Show the reference |
+
+Requires `.solution-factory/`. A roadmap has one objective with a success
+test, and milestones that each have a goal you can check. It has no dates and
+never sizes stories. Suggested new ideas are added to the backlog only if you
+approve them.
+
+Progress is looked up from ideas and epics, so there is nothing to tick off.
+`/solution` shows it when an epic finishes and in `/solution status`. A
+milestone goal and the objective count as met only when you confirm them.
 
 ## /create-stories — break an epic into stories
 

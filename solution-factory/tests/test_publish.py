@@ -124,6 +124,31 @@ class TestRewriteNames:
         assert lines[0].index("capture") == lines[1].index("hand off")
 
 
+class TestRoadmapNames:
+    def test_command_is_prefixed(self):
+        assert pub.rewrite_names("Run `/roadmap new`") == "Run `/solution-factory:roadmap new`"
+
+    @pytest.mark.parametrize("src", [
+        "git add .solution-factory/roadmaps",
+        ".solution-factory/roadmaps/ROADMAP-001/roadmap.md",
+        "see roadmaps/ROADMAP-001/roadmap.json",
+    ])
+    def test_paths_are_not_prefixed(self, src):
+        assert pub.rewrite_names(src) == src
+
+    def test_published_script_prefixes_its_commands(self, tmp_path):
+        import shutil, subprocess
+        plugin = tmp_path / "plugin"
+        shutil.copytree(pub.SF_DIR / "scripts", plugin / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+        (plugin / ".claude-plugin").mkdir()
+        (plugin / ".claude-plugin" / "plugin.json").write_text("{}")
+        out = subprocess.run(
+            [sys.executable, "-c", "import roadmap_store as r; print(r._cmd('roadmap'))"],
+            cwd=plugin / "scripts", capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        assert out == "/solution-factory:roadmap"
+
+
 class TestTransform:
     def test_frontmatter_is_left_alone(self):
         src = "---\nname: story-worker\ndescription: runs /solution phases\n---\n\nUse story-worker with /solution.\n"

@@ -19,6 +19,7 @@ review gates — one at a time with the user, or a whole epic unattended.
 ```
 /ideate or /bootstrap  →  /create-stories  →  /solution
                 /ideas  →  /create-stories --from-idea
+/roadmap orders ideas into milestones toward an objective
 ```
 
 # Reference docs
@@ -32,7 +33,7 @@ Read only what the question needs. All are in `~/.claude/skills/solution-factory
 | `configuration.md` | Any `config.json` setting; recommended setups by situation |
 | `commands.md` | What a command or flag does; the per-story phases; complexity scoring |
 | `agents.md` | The specialist agents, when each runs, how epic runs divide work |
-| `project-layout.md` | What is in `.solution-factory/`; stories, discoveries, capsules, ideas |
+| `project-layout.md` | What is in `.solution-factory/`; stories, discoveries, capsules, ideas, roadmaps |
 | `troubleshooting.md` | Something is failing, stuck, or behaving unexpectedly |
 | `pipeline-help.md` | The compact one-screen summary |
 

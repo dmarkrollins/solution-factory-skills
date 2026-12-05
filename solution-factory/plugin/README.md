@@ -10,6 +10,7 @@ security review — one at a time with you, or a whole epic unattended.
 ```
 /ideate or /bootstrap  →  /create-stories  →  /solution
                 /ideas  →  /create-stories --from-idea
+/roadmap orders ideas into milestones toward an objective
 ```
 
 ## Install
@@ -63,6 +64,7 @@ for this repo?" The guide reads your project and recommends a path.
 | `/ideate` | Guided Q&A to design a new project and record its decisions and constraints |
 | `/bootstrap` | Scan an existing codebase and infer its decisions and constraints |
 | `/ideas` | Capture, triage and plan single ideas before they become an epic |
+| `/roadmap` | Order ideas into milestones that reach a product objective, and track progress |
 | `/create-stories` | Break an epic into small, scored, dependency-ordered stories |
 | `/solution` | Implement stories with planning, testing and review gates; `epic` runs a whole epic unattended |
 | `/guide` | Answers questions and walks you through setup and configuration |
@@ -118,8 +120,8 @@ Run `/guide configure` for a walkthrough, or see
 
 | Folder | Contents |
 |---|---|
-| `skills/` | The six commands above |
-| `agents/` | Ten specialist agents: implementers, reviewers, a story worker and a technical architect |
+| `skills/` | The seven commands above |
+| `agents/` | Eleven specialist agents: implementers, reviewers, a story worker, a technical architect and a product strategist |
 | `scripts/` | Python helpers for status, sequencing, validation and story bookkeeping |
 | `docs/` | The reference documentation |
 

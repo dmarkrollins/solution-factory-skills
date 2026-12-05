@@ -53,12 +53,12 @@ AGENTS_DIR = SKILLS_DIR.parent / "agents"         # .../agents
 
 # Everything published is listed here by name. Anything else sitting in the
 # skills/agents/docs folders stays private until it is added to a list.
-SKILLS = ["ideate", "bootstrap", "ideas", "create-stories", "solution"]
+SKILLS = ["ideate", "bootstrap", "ideas", "roadmap", "create-stories", "solution"]
 PLUGIN_ONLY_SKILLS = ["guide"]                    # live in plugin/skills/
 AGENTS = [
     "backend-developer", "code-reviewer", "database-engineer", "devops-engineer",
-    "documentation-writer", "frontend-developer", "security-engineer",
-    "story-worker", "technical-architect", "test-engineer",
+    "documentation-writer", "frontend-developer", "product-strategist",
+    "security-engineer", "story-worker", "technical-architect", "test-engineer",
 ]
 DOCS = [
     "pipeline-help.md", "getting-started.md", "workflows.md", "configuration.md",
